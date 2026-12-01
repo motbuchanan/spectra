@@ -1,5 +1,5 @@
 /* Spectra service worker */
-const CACHE = 'spectra-v2-3';
+const CACHE = 'spectra-v2-4';
 const SHELL = [
   './',
   './index.html',
@@ -15,15 +15,18 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    caches.keys().then(keys => Promise.all(keys.filter(k => k.indexOf('spectra-') === 0 && k !== CACHE).map(k => caches.delete(k)))) // only Spectra's own old copies; Field Journal, RoughCut and Game Shelf keep theirs
       .then(() => self.clients.claim())
   );
 });
+
+self.addEventListener('message', e => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
 
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.searchParams.has('vc')) return; // version checks always go to the network, never cached
 
   if (url.host.includes('fonts.googleapis.com') || url.host.includes('fonts.gstatic.com')) {
     e.respondWith(
